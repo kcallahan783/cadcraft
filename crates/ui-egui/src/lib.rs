@@ -10,7 +10,7 @@
 
 /// CADCraft as craft-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.cadcraft.png")),
     accent: Some([0x3e, 0xa6, 0xe8]),
@@ -82,7 +82,7 @@ pub mod save_loss;
 pub mod shortcut_menus;
 pub mod theme;
 pub mod title_bar;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 pub mod updates_ui;
 pub mod viewcube;
 pub mod vpscale;
@@ -470,7 +470,7 @@ pub struct CadApp {
     /// A file dialog shown with [`Services::start_pick`]: its answer, and what to do with it.
     pending_pick: Option<PendingPick>,
     /// The startup update check and its prompt (desktop; [`updates_ui`]).
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
     pub updates_rt: updates_ui::Runtime,
     /// The Attribute Definition dialog ([`attdefdlg`]).
     pub attdef: attdefdlg::State,
@@ -588,7 +588,7 @@ impl CadApp {
             attedit: attedit::State::default(),
             bedit: bedit::State::default(),
             wblock: wblock::State::default(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(test, not(target_arch = "wasm32")))]
             updates_rt: updates_ui::Runtime::default(),
             pending_pick: None,
             attdef: attdefdlg::State::default(),
@@ -1321,7 +1321,7 @@ impl CadApp {
         }
         // Time-based and idempotent by its own deadline; keeps autosave alive while hidden.
         self.autosave_tick(ctx);
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(test, not(target_arch = "wasm32")))]
         updates_ui::tick(self, ctx);
         if !self.synthetic.is_empty() || self.synthetic_injected {
             request_paint_while_hidden(ctx);
@@ -1545,7 +1545,7 @@ impl CadApp {
                 ui.ctx().memory_mut(|m| m.request_focus(framework::drawing_id()));
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(test, not(target_arch = "wasm32")))]
         updates_ui::show(self, ui.ctx());
         dialogs::show(self, ui.ctx());
         palettes::patterns::prompt_picker(self, ui.ctx());

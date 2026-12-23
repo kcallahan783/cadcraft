@@ -1,3 +1,5 @@
+> **Fork policy** — [Local desktop restrictions](offline.md) take precedence over the upstream behavior described below. The shipped desktop and CLI refuse MCP and TCP control requests.
+
 # Customizing and automating CADCraft
 
 What you can use today to automate CADCraft or bring over add-ons written for other CAD programs,

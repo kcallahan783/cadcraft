@@ -66,34 +66,6 @@ impl Default for Limits {
     }
 }
 
-/// Start the loopback server with a fresh session token and a bounded request queue.
-/// Binding or token-issuance failure returns a disconnected receiver.
-pub fn start(port: u16, ctx: egui::Context) -> Receiver<ControlRequest> {
-    match TcpListener::bind(("127.0.0.1", port)) {
-        Ok(l) => {
-            // Loopback TCP cannot tell local users apart, so issue an unguessable per-session
-            // token in an owner-only file and require it on every request (CWE-306). A client
-            // (the MCP bridge) reads it from the file, which needs the desktop user's filesystem
-            // access; another local account cannot.
-            let token = match cadcraft_mcp::control_token::issue(port) {
-                Ok(t) => Arc::new(t),
-                Err(e) => {
-                    log::error!("control server not started: could not write the control token: {e}");
-                    return sync_channel::<ControlRequest>(0).1;
-                }
-            };
-            if let Ok(path) = cadcraft_mcp::control_token::token_path(port) {
-                log::info!("control server listening on 127.0.0.1:{port} (token in {})", path.display());
-            }
-            serve_listener(l, Limits::default(), ctx, token)
-        }
-        Err(e) => {
-            log::error!("control server failed to bind 127.0.0.1:{port}: {e}");
-            sync_channel::<ControlRequest>(0).1
-        }
-    }
-}
-
 /// How long the accepting thread waits after a failed accept. Accepting can keep failing, for
 /// example while the process has no file descriptors left, and retrying at once would keep a
 /// core busy until it recovers.

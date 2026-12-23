@@ -1,0 +1,40 @@
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/storytold/acadrust.git?rev=468b9d8e317755209020d5d3f2f1c8a76210c47f"]
+git = "https://github.com/storytold/acadrust.git"
+rev = "468b9d8e317755209020d5d3f2f1c8a76210c47f"
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/storytold/craft-ai-integrations?rev=d94a3593adcff504eaaad9e5aee4c84fd2f07a72"]
+git = "https://github.com/storytold/craft-ai-integrations"
+rev = "d94a3593adcff504eaaad9e5aee4c84fd2f07a72"
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/storytold/craft-libs?rev=85856141f16244b6487273426b6b72973bc1225c"]
+git = "https://github.com/storytold/craft-libs"
+rev = "85856141f16244b6487273426b6b72973bc1225c"
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/storytold/egui.git?rev=c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe"]
+git = "https://github.com/storytold/egui.git"
+rev = "c81dc5608eb54a4c3ab3894ac1bc4401a1c1befe"
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/storytold/winit.git?rev=e5ef8d206d4534296b198ea1299011910e785874"]
+git = "https://github.com/storytold/winit.git"
+rev = "e5ef8d206d4534296b198ea1299011910e785874"
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/storytold/winprint.rs?rev=64e7afd4d1483512385012c340ecaaaf0f3beb7f"]
+git = "https://github.com/storytold/winprint.rs"
+rev = "64e7afd4d1483512385012c340ecaaaf0f3beb7f"
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/storytold/winprint.rs?rev=ec99944368d268c88e65fa9372312e7d89b3db2a"]
+git = "https://github.com/storytold/winprint.rs"
+rev = "ec99944368d268c88e65fa9372312e7d89b3db2a"
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "offline-vendor"

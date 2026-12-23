@@ -13,6 +13,7 @@ mod commands;
 mod convert;
 mod error;
 mod info;
+#[cfg(test)]
 mod mcp;
 mod output;
 mod perf;
@@ -28,7 +29,6 @@ use commands::commands;
 use convert::convert;
 use error::{CliError, Result};
 use info::info;
-use mcp::mcp;
 use output::Streams;
 #[cfg(test)]
 use output::{export_window, model_views, write_atomic};
@@ -126,9 +126,8 @@ where
     match &cli.command {
         Command::Convert(a) => a.settings.apply(),
         Command::Run(a) => a.settings.apply(),
-        Command::Mcp(a) => a.settings.apply(),
         Command::Sample(a) => a.settings.apply(),
-        Command::Info(_) | Command::Commands(_) | Command::Perf(_) | Command::Roundtrip(_) => {}
+        Command::Mcp(_) | Command::Info(_) | Command::Commands(_) | Command::Perf(_) | Command::Roundtrip(_) => {}
     }
     let mut io = Streams::new(out, err);
     let result = match &cli.command {
@@ -136,7 +135,7 @@ where
         Command::Convert(a) => convert(a, &mut io),
         Command::Run(a) => run_cmds(a, &mut io),
         Command::Commands(a) => commands(a, &mut io),
-        Command::Mcp(a) => mcp(a),
+        Command::Mcp(_) => Err(CliError::McpDisabled),
         Command::Perf(a) => perf(a.target.as_ref(), &mut io),
         Command::Sample(a) => sample(a, &mut io),
         Command::Roundtrip(a) => roundtrip(a, &mut io),

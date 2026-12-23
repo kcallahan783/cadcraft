@@ -1,3 +1,5 @@
+> **Fork policy** — [Local desktop restrictions](docs/offline.md) take precedence over the upstream behavior described below. The shipped desktop and CLI refuse MCP and TCP control requests.
+
 # Security policy
 
 ## Reporting a vulnerability

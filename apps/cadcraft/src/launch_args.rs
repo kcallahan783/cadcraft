@@ -17,7 +17,7 @@ use clap::{Command, CommandFactory, FromArgMatches, Parser};
 pub(crate) struct LaunchArgs {
     /// Files to open. Put `--` before a name that starts with `-`
     pub(crate) files: Vec<PathBuf>,
-    /// Start the localhost JSON-lines control server on this port
+    /// Control server disabled in this build (requests are refused)
     // allow_negative_numbers makes `--control -1` a bad value rather than a missing one.
     #[arg(long, value_name = "PORT", env = "CADCRAFT_CONTROL_PORT", value_parser = control_port, allow_negative_numbers = true)]
     pub(crate) control: Option<u16>,

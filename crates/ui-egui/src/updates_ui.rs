@@ -1,8 +1,5 @@
-//! One background update check at startup, the "Update and Restart" prompt, and Help ▸ Check for
-//! Updates… (desktop only; the web build is always the latest). The flow itself is
-//! `craft_update::updater::Updater`; its dialogs run on [`CadApp::framework_dialogs`].
+//! Test-only fixtures for the upstream update dialogs. Never compiled into the app.
 
-use craft_ui::dialog::DialogResult;
 use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog, UpdatePromptDialog};
 use craft_update::updater::{Action, Status, Updater};
 
@@ -14,8 +11,6 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What the update check and prompt are doing between frames.
 pub struct Runtime {
     updater: Updater,
-    /// Whether the host asked for a startup check (see [`CadApp::enable_update_check`]).
-    enabled: bool,
     /// Help ▸ Check for Updates… was chosen; the next frame's `tick` starts it with the context.
     check_requested: bool,
     /// The current result was already written to the command history.
@@ -24,14 +19,7 @@ pub struct Runtime {
 
 impl Default for Runtime {
     fn default() -> Self {
-        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION), enabled: false, check_requested: false, result_echoed: false }
-    }
-}
-
-impl CadApp {
-    /// Turn on the startup update check (the desktop host does; tests and the web build do not).
-    pub fn enable_update_check(&mut self) {
-        self.updates_rt.enabled = true;
+        Self { updater: Updater::new(&crate::UPDATE_APP, VERSION).with_checks_enabled(false), check_requested: false, result_echoed: false }
     }
 }
 
@@ -41,20 +29,11 @@ pub fn check_now(app: &mut CadApp) {
     app.updates_rt.result_echoed = false;
 }
 
-/// Whether the startup check runs: the host asked for it and the user did not turn it off
-/// (Options ▸ User Preferences, `checkUpdatesAtStart`).
-fn checks_at_start(app: &CadApp) -> bool {
-    app.updates_rt.enabled && app.options.check_updates_at_start
-}
-
 /// Start the checks and collect the answers.
 pub fn tick(app: &mut CadApp, ctx: &egui::Context) {
-    let at_start = checks_at_start(app);
     let rt = &mut app.updates_rt;
     if std::mem::take(&mut rt.check_requested) {
         rt.updater.check_now();
-    } else if at_start {
-        rt.updater.check_at_start();
     }
     rt.updater.tick(ctx);
     let outcome = match rt.updater.status() {
@@ -240,26 +219,20 @@ mod tests {
         assert!(frame(&mut app, &ctx), "nothing is unsaved any more");
     }
 
-    /// The startup check runs only where the host enabled it and the user did not turn it off;
-    /// the choice is kept in the profile and set through the OPTIONS JSON form.
     #[test]
-    fn the_startup_check_can_be_turned_off() {
+    fn profile_changes_and_reset_cannot_enable_updates() {
         let mut app = CadApp::new(cadcraft_engine::Session::new(), crate::Services::default());
-        assert!(!checks_at_start(&app), "tests and the web never check");
-        app.enable_update_check();
-        assert!(checks_at_start(&app), "on by default");
-        let r = app.run("options", serde_json::json!({ "checkUpdatesAtStart": false })).unwrap();
-        assert_eq!(r["checkUpdatesAtStart"], false);
-        assert!(!checks_at_start(&app));
-        assert!(app.run("options", serde_json::json!({ "checkUpdatesAtStart": "no" })).is_err());
-        // Kept across restarts.
-        let profile = app.profile_json();
-        let mut next = CadApp::new(cadcraft_engine::Session::new(), crate::Services::default());
-        next.enable_update_check();
-        next.load_profile(&profile);
-        assert!(!checks_at_start(&next));
-        // Reset to Defaults turns it back on.
-        app.run("options", serde_json::json!({ "reset": true })).unwrap();
-        assert!(checks_at_start(&app));
+        let mut profile: serde_json::Value = serde_json::from_str(&app.profile_json()).unwrap();
+        profile["checkUpdatesAtStart"] = serde_json::json!(true);
+        app.load_profile(&profile.to_string());
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&app.profile_json()).unwrap()["checkUpdatesAtStart"], false);
+        for change in [serde_json::json!(true), serde_json::json!("no")] {
+            assert!(app.run("options", serde_json::json!({"checkUpdatesAtStart": change})).is_err());
+        }
+        for change in [serde_json::json!({"checkUpdatesAtStart": false}), serde_json::json!({"reset": true})] {
+            let report = app.run("options", change).unwrap();
+            assert_eq!(report["checkUpdatesAtStart"], false);
+        }
+        assert!(app.run("ui.updates.check", serde_json::json!({})).is_err());
     }
 }

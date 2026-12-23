@@ -1,10 +1,6 @@
 //! CADCraft desktop app.
 //!
-//! Usage: `cadcraft [--control <port>] [--defaults <file>] [--sample] [--new-window] [files…]` (`cadcraft --help` lists the rest; see [`launch_args`])
-//!
-//! `--control <port>` (or `CADCRAFT_CONTROL_PORT`) starts a localhost JSON-lines control server:
-//! `{"id":1,"method":"cmdline.input","params":{"text":"circle 0,0 5"}}` → `{"id":1,"ok":true,…}`.
-//! See `cadcraft_ui_egui::control` for the methods.
+//! The desktop build has no updater, agent link or TCP control listener.
 //!
 //! `CADCRAFT_VSYNC=1` presents with vsync on Windows and Linux/BSD, where the default is the
 //! low-latency present mode (`CADCRAFT_VSYNC=0` selects that on macOS); see `cadcraft_ui_egui::gpu::surface_config`.
@@ -19,6 +15,7 @@ mod apple_events;
 #[cfg(test)]
 mod build_channel;
 mod build_flavor;
+#[cfg(test)]
 mod control_server;
 mod desktop_theme;
 mod env;
@@ -202,12 +199,7 @@ pub fn install_io() {
     cadcraft_engine::cmd::file::set_write_as(|d, name, o| {
         cadcraft_io::write_with(d, name, &cadcraft_io::SaveOptions { version: o.version, binary: o.binary }).map_err(|e| e.to_string())
     });
-    // System printers, through craft-print: CUPS on macOS and Linux, the spooler on Windows.
-    #[cfg(all(any(unix, windows), not(target_arch = "wasm32")))]
-    cadcraft_engine::cmd::plotters::set_system_printers(cadcraft_engine::cmd::plotters::SystemPrinters {
-        list: cadcraft_io::printers::printers,
-        print: |j| cadcraft_io::printers::print(j.printer, j.paper, j.copies, j.title, j.pdf),
-    });
+    // Keep file plotters, without discovering network queues or handing jobs to a spooler.
     cadcraft_engine::cmd::exchange::set_pdf_import(|bytes, options| cadcraft_io::pdf_read::read_json(bytes, options).map_err(|e| e.to_string()));
     // AutoLISP's entget, entmake and entmod see entities as DXF groups.
     cadcraft_engine::cmd::file::set_entity_codec(cadcraft_engine::cmd::file::EntityCodec {
@@ -453,37 +445,6 @@ fn log_version() -> String {
     format!("{} ({})", reported_version(), option_env!("CADCRAFT_BUILD_SHA").unwrap_or("dev"))
 }
 
-/// Agents in the open window: while the ArtCraft Launcher's switch (Settings › AI agents) names
-/// CADCraft, the agent link serves the control channel for `cadcraft-cli mcp` and publishes
-/// `agent-connection.json` in the settings folder (`cadcraft_ui_egui::agents`). `--control` manages
-/// its own server for the whole run instead. A Nightly build is not the app the launcher's switch
-/// names, so it takes no agents this way.
-fn agents(control_port: Option<u16>, settings_dir: Option<std::path::PathBuf>, ctx: &egui::Context) -> cadcraft_ui_egui::agents::Agents {
-    use craft_automation::agents::{AgentLink, AgentSwitch, remove_stale_connection};
-    if is_nightly() {
-        return Default::default();
-    }
-    // A file a crashed launch left behind names a port nothing serves.
-    if let Some(dir) = &settings_dir {
-        remove_stale_connection(dir);
-    }
-    let wake = ctx.clone();
-    // The launcher's app list names CADCraft by its catalog id.
-    let switch = AgentSwitch::watch(profile_root::APP_ID, move || wake.request_repaint());
-    match control_port {
-        Some(port) => cadcraft_ui_egui::agents::Agents::managed_by_launch(port, switch, settings_dir),
-        None => {
-            let link = AgentLink::new(settings_dir.clone(), format!("CADCraft {}", cadcraft_engine::build_version()));
-            cadcraft_ui_egui::agents::Agents::new(link, switch, settings_dir)
-        }
-    }
-}
-
-/// Whether this start runs the isolated Nightly flavor.
-fn is_nightly() -> bool {
-    launch_profile::current().is_nightly()
-}
-
 fn initialize_nightly_process_identity() -> Result<(), process_identity::IdentityError> {
     process_identity::initialize(build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1, os_window::id_for(LaunchIdentity::NightlyV1))
 }
@@ -610,35 +571,16 @@ fn main() -> eframe::Result {
     cadcraft_ui_egui::dialogs::set_build_version(built_version());
     // First, so every start-up record is captured; see `logging`.
     let logger = logging::install();
-    // The update helper relaunches this binary after a self-update; it runs and exits here. A
-    // nightly build is updated by the Launcher only, so it never finishes a stable helper.
-    #[cfg(not(target_arch = "wasm32"))]
-    if !is_nightly()
-        && let Some(done) = craft_update::self_update::finish(&cadcraft_ui_egui::UPDATE_APP, &arguments)
-    {
-        if let Err(e) = done {
-            eprintln!("CADCraft update helper failed: {e}");
-            std::process::exit(1);
-        }
-        return Ok(());
-    }
     // `--help` and `--version` print to standard output and exit 0. A usage error (an unknown or
     // repeated flag, a missing or bad value, a bad CADCRAFT_CONTROL_PORT) names the argument on
     // standard error and exits 2 before the window opens.
     let launch = launch_args::parse(launch_args::command(), arguments).unwrap_or_else(|e| e.exit());
     let vars = env::Env::read();
-    let (control_port, sample, files, defaults) = (launch.control, launch.sample, launch.files, launch.defaults);
-    // A nightly launch accepts no control server: the inherited CADCRAFT_CONTROL_PORT and the
-    // Launcher's agent link belong to the stable app, and a second unauthenticated surface over
-    // the nightly profile is not part of the protocol.
-    let control_port = if is_nightly() {
-        if control_port.is_some() {
-            eprintln!("CADCraft Nightly: the control server is off in this channel; the option is ignored");
-        }
-        None
-    } else {
-        control_port
-    };
+    if launch.control.is_some() {
+        eprintln!("CADCraft: the control server is disabled in this build");
+        std::process::exit(2);
+    }
+    let (sample, files, defaults) = (launch.sample, launch.files, launch.defaults);
     // The log file lives under the settings directory; opened after the arguments, so `--version`
     // leaves no file behind. Records logged until now are written to it first.
     if let Some(logger) = logger {
@@ -655,7 +597,7 @@ fn main() -> eframe::Result {
     // `--defaults` opens them in a window of its own: the running one would take the files but never
     // read the defaults file, and the launch would exit without checking it.
     let handed = single_instance::absolute(&files);
-    let may_hand_off = handed.is_some() && !launch.new_window && !files.is_empty() && control_port.is_none() && !sample && defaults.is_none();
+    let may_hand_off = handed.is_some() && !launch.new_window && !files.is_empty() && !sample && defaults.is_none();
     let instance = match single_instance::claim(handed.as_deref().unwrap_or_default(), may_hand_off, launch_profile::current().root()) {
         single_instance::Claim::HandedOff => return Ok(()),
         single_instance::Claim::Primary(server) => Some(server),
@@ -834,17 +776,7 @@ fn main() -> eframe::Result {
             // Autosave files (SAVEFILEPATH) default to `<settings dir>/autosave`.
             if let Some(dir) = &vars.config_dir {
                 app.enable_autosave(&dir.join("autosave"));
-                // A nightly build is updated by the Launcher, never by the app's own update check.
-                if !is_nightly() {
-                    app.enable_update_check();
-                }
-                // Startup LISP (acad.lsp, acaddoc.lsp) is read from `<settings>/support`; the
-                // folder is made so it is there to put them in.
-                let support = dir.join("support");
-                if let Err(e) = std::fs::create_dir_all(&support) {
-                    log::warn!("no LISP support folder {}: {e}", support.display());
-                }
-                app.session.set_lisp_support_dir(Some(support));
+                // Leave the startup LISP folder unset. Explicitly opened scripts still work.
             }
             app.integrated_titlebar = cadcraft_ui_egui::framework::draws_title_row(frame.as_ref());
             if let Some(title_bar) = title_bar {
@@ -855,11 +787,6 @@ fn main() -> eframe::Result {
             }
             // On the GPU with the window's stencil buffer, or on the CPU when the GPU refuses the canvas.
             started.install(&mut app, cc.wgpu_render_state.as_ref());
-            if let Some(port) = control_port {
-                let rx = control_server::start(port, cc.egui_ctx.clone());
-                app = app.with_control(rx);
-            }
-            app.agents = agents(control_port, vars.config_dir.clone(), &cc.egui_ctx);
             if sample {
                 let _ = app.run("ui.sample", serde_json::json!({}));
             }
