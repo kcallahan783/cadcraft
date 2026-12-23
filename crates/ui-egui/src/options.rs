@@ -306,8 +306,8 @@ fn parse_ui(key: &str, v: &Value, c: &mut UiChanges) -> Result<bool, String> {
         }
         "checkUpdatesAtStart" => match v.as_bool() {
             Some(false) => {}
-            Some(true) => return Err("Software updates are disabled in this build."),
-            None => return Err("checkUpdatesAtStart must be true or false"),
+            Some(true) => return Err("Software updates are disabled in this build.".into()),
+            None => return Err("checkUpdatesAtStart must be true or false".into()),
         },
         k if k.eq_ignore_ascii_case("SAVETIME") => {
             let max = cadcraft_engine::autosave::MAX_SAVETIME;

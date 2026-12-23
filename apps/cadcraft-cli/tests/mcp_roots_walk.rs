@@ -11,11 +11,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, FileTimes};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
+
+#[path = "support/headless.rs"]
+mod headless;
 
 /// Longest a call may take before the server counts as hung.
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -36,7 +39,7 @@ fn s(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-/// A running `cadcraft-cli mcp`.
+/// A test process serving the headless library.
 struct Server {
     child: Child,
     stdin: ChildStdin,
@@ -45,11 +48,9 @@ struct Server {
 }
 
 impl Server {
-    /// Start the real binary as an MCP server and initialize it.
+    /// Start the test process as an MCP server and initialize it.
     fn start(args: &[String], cwd: &Path, config: &Path) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_cadcraft-cli"))
-            .arg("mcp")
-            .args(args)
+        let mut child = headless::child(args)
             .current_dir(cwd)
             .env("CADCRAFT_CONFIG_DIR", config)
             .stdin(Stdio::piped())
