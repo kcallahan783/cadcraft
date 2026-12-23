@@ -1,5 +1,6 @@
 //! Test-only fixtures for the upstream update dialogs. Never compiled into the app.
 
+use craft_ui::dialog::DialogResult;
 use craft_update::stack_dialogs::{CheckChoice, UpdateCheckDialog, UpdatePromptDialog};
 use craft_update::updater::{Action, Status, Updater};
 

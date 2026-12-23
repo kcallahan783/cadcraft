@@ -333,19 +333,20 @@ fn the_open_and_save_tab_sets_what_proxy_objects_become_through_the_options_comm
     assert!(a.run("options", json!({"PROXYOBJECTSIMPORT": 3})).is_err(), "a value out of range is refused");
 }
 
-/// With the suite's `AI-MCP` flag the AI Agents tab is the shared Agents page (folders and the
-/// closed-app choice, no switch of its own); without it, one line pointing to the launcher.
+/// The desktop defaults to no agent link. A library host may still supply an explicit link.
 #[test]
-fn the_ai_agents_tab_shows_the_launchers_switch() {
+fn the_ai_agents_tab_distinguishes_a_disabled_desktop_from_a_hosted_link() {
     use cadcraft_ui_egui::agents::Agents;
     use craft_automation::agents::{AgentLink, AgentSwitch};
     let ctx = egui::Context::default();
     cadcraft_ui_egui::framework::install_headless(&ctx);
     let mut a = app();
     a.ui.dialog = Some("options:agents".into());
+    let text = render(&mut a, &ctx);
+    assert!(text.contains("AI agent connections are disabled") && !text.contains("Control Port"), "{text}");
     a.agents = Agents::new(AgentLink::new(None, "CADCraft test"), AgentSwitch::fixed(false, true), None);
     let text = render(&mut a, &ctx);
-    assert!(text.contains("ArtCraft Launcher") && !text.contains("Folder agents can save to"), "{text}");
+    assert!(text.contains("AI agent connections are disabled") && !text.contains("Folder agents can save to"), "{text}");
     a.agents = Agents::new(AgentLink::new(None, "CADCraft test"), AgentSwitch::fixed(true, false), None);
     let text = render(&mut a, &ctx);
     for shown in ["Control Port", "Folder agents can open from", "Folder agents can save to", "is closed"] {
