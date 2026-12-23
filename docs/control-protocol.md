@@ -1,3 +1,5 @@
+> **Fork policy** — [Local desktop restrictions](offline.md) take precedence over the upstream behavior described below. The shipped desktop and CLI refuse MCP and TCP control requests.
+
 # CADCraft control protocol
 
 Start the desktop app with `--control PORT` (or `CADCRAFT_CONTROL_PORT=PORT`). It listens on

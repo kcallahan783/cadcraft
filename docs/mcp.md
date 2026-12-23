@@ -1,3 +1,5 @@
+> **Fork policy** — [Local desktop restrictions](offline.md) take precedence over the upstream behavior described below. The shipped desktop and CLI refuse MCP and TCP control requests.
+
 # CADCraft and AI agents (MCP)
 
 CADCraft speaks the [Model Context Protocol](https://modelcontextprotocol.io) over stdio.

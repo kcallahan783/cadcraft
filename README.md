@@ -1,3 +1,8 @@
+> **Local desktop fork** — Build this source using the [offline deployment guide](docs/offline.md).
+> The desktop and CLI disable self-updates, agent connections and system print queues.
+> Upstream downloads, release badges and web builds do not carry these guarantees.
+> Keep OS network restrictions in place for sensitive work.
+
 <p align="center">
   <a href="https://getartcraft.com/">
     <picture>
@@ -28,7 +33,6 @@
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-0b6f88?style=flat-square&logo=rust&logoColor=white">
   <img alt="Runs on macOS, Windows, Linux, FreeBSD and the web" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20BSD%20%C2%B7%20Web-14a3c7?style=flat-square">
   <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0b6f88?style=flat-square">
-  <img alt="Agent-drivable over MCP" src="https://img.shields.io/badge/agents-MCP-14a3c7?style=flat-square">
   <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-f07a3a?style=flat-square">
   <br>
   <a href="https://sonarcloud.io/project/overview?id=storytold_cadcraft"><img alt="Scanned by SonarCloud" src="https://img.shields.io/badge/Scanned_by-SonarCloud-4b9fd5?style=flat-square&logo=sonarqubecloud&logoColor=white"></a>
@@ -62,7 +66,7 @@
   <a href="#why-cadcraft">Why CADCraft</a> ·
   <a href="#what-works-today">What works today</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="#drive-it-from-agents-mcp-and-the-cli">Agents, MCP and the CLI</a> ·
+  <a href="#local-cli">Local CLI</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="#downloads">Downloads</a> ·
@@ -100,9 +104,7 @@
   saves. Export to SVG and PNG today.
 - **Fast and native.** Pure Rust and egui, no Electron, no web view. One binary on macOS
   (Apple silicon and Intel), Windows, Linux and FreeBSD, plus a WebAssembly build for the browser.
-- **Built for agents.** Every menu item, tool and prompt is a command. Agents can type at the
-  command line exactly like a person, call any command with JSON, inspect the drawing to verify
-  their work, and render it — over MCP, a JSON control channel, or the CLI.
+- **Local scripting.** Use the CLI to run commands, inspect a drawing and export a file.
 - **Free.** MIT OR Apache-2.0, with no account and no subscription.
 
 ## What works today
@@ -125,16 +127,18 @@ numbers):
 | Parametric | Geometric and dimensional constraints, AUTOCONSTRAIN, PARAMETERS with expressions, conflict detection; constraints re-solve after every edit |
 | Grips | Hot grips with Space to cycle Stretch, Move, Rotate, Scale and Mirror |
 | Interface languages | English, Ukrainian (Українська), Brazilian Portuguese (Português (Brasil)), German (Deutsch), Spanish (Español), Czech (Čeština), Russian (Русский), French (Français), Simplified Chinese (简体中文, with an installed CJK font), Italian (Italiano), Korean (한국어, with an installed Hangul font), Swedish (Svenska), Arabic (العربية, with an installed Arabic font), Hungarian (Magyar), Turkish (Türkçe), Greek (Ελληνικά), Bosnian (Bosanski), Georgian (ქართული), Tamil (தமிழ், with an installed Tamil font), Dutch (Nederlands) and European Portuguese (Português (Portugal)) (catalogs in `storytold/craft-i18n`; fall back to English until embedded), Finnish (Suomi), Bangla (বাংলা, with an installed Bangla font; the web build cannot use installed fonts and shows English unless it embeds one), live switching and a remembered Auto/system-language choice; [details](docs/localization.md) |
-| Automation | MCP server, JSON control channel, `cadcraft-cli` (info, convert, run, commands, mcp) |
+| Automation | Local `cadcraft-cli` (info, convert, run, commands) |
 
 ## Quick start
 
 CADCraft requires Rust 1.95 or later.
 
 ```sh
-git clone https://github.com/storytold/cadcraft
+git clone https://github.com/kcallahan783/cadcraft
 cd cadcraft
-cargo run --release -p cadcraft -- --sample       # opens the sample drawing
+# Stage the locked dependencies as described in docs/offline.md first.
+cargo --config .cargo/vendor.toml build --release --frozen -p cadcraft -p cadcraft-cli
+./target/release/cadcraft --sample
 ```
 
 Then try typing at the command line:
@@ -235,16 +239,9 @@ crashed survives the next start. The file stops growing at 16 MiB. `--version` w
 
 The logger is `apps/cadcraft/src/logging.rs`; the web build logs to the browser console instead.
 
-## Drive it from agents, MCP and the CLI
+## Local CLI
 
 ```sh
-# MCP server on stdio, headless:
-cadcraft-cli mcp
-# …or bridged to the running app (start it with --control 7979):
-cadcraft-cli mcp --connect 127.0.0.1:7979
-# …or headless, with the agent confined to work folders (each flag may repeat):
-cadcraft-cli mcp --automation-read-root ~/work --automation-write-root ~/work/out
-
 # One-shot headless runs:
 cadcraft-cli run --sample --script 'CIRCLE 22,3 1\n' --save out.dxf --export out.png
 cadcraft-cli info drawing.dxf
@@ -268,13 +265,7 @@ either framing. To frame a selection set, `zoom {"mode":"object"}` after selecti
 
 When reading a file leaves something out (records a DXF reader can't place, object records of a
 damaged DWG), `info` reports it (`skipped`, `readNotes`), `convert` warns on stderr and `run`
-prints the DWG notes with its log; the exit code stays 0. MCP `open` replies with the notes as
-`warnings`.
-
-MCP tools include `command_line` (type at the prompt), `execute` (any command with JSON),
-`inspect_drawing`, `query_entities`, `render` (returns a PNG) and, when connected to the app,
-`screenshot` and `ui_click`. The desktop app's JSON control channel is documented in
-[docs/control-protocol.md](docs/control-protocol.md).
+prints the DWG notes with its log; the exit code stays 0.
 
 To run LISP routines, scripts and alias files, or to drive CADCraft from your own programs, see
 [docs/customization.md](docs/customization.md).
@@ -311,7 +302,7 @@ have accessible labels and visible keyboard focus. Property controls remain appl
 
 ### System cursor
 
-Over the drawing area CADCraft hides the system cursor and draws its own crosshair. Tools that follow the system cursor (Windows Magnifier set to follow or centre the mouse pointer, other screen magnifiers, screen recorders, remote desktops) lose track of it there. Turn on **View ▸ Accessibility ▸ Show System Cursor** to keep a small system crosshair visible at the centre of the drawn one, or start CADCraft with the environment variable `CADCRAFT_SYSTEM_CURSOR=1` (on Windows, set it once with `setx CADCRAFT_SYSTEM_CURSOR 1` and start CADCraft again). Agents can switch it with the control channel: `ui.set {"systemCursor": true}`.
+Over the drawing area CADCraft hides the system cursor and draws its own crosshair. Tools that follow the system cursor (Windows Magnifier set to follow or centre the mouse pointer, other screen magnifiers, screen recorders, remote desktops) lose track of it there. Turn on **View ▸ Accessibility ▸ Show System Cursor** to keep a small system crosshair visible at the centre of the drawn one, or start CADCraft with the environment variable `CADCRAFT_SYSTEM_CURSOR=1` (on Windows, set it once with `setx CADCRAFT_SYSTEM_CURSOR 1` and start CADCraft again).
 
 ### Animation effects
 
@@ -324,7 +315,7 @@ CADCraft follows the operating system's animation setting. When the system is se
 | Linux, BSD | the desktop's reduced-motion (or animations) setting, read through the XDG Desktop Portal |
 | Web | the browser's `prefers-reduced-motion` |
 
-A change to the system setting is picked up while CADCraft runs, within a few seconds. To choose for CADCraft alone, use **View ▸ Accessibility ▸ Animation Effects**: **Use System Setting** (the default), **On** or **Off**. Options ▸ Display has the same choice. Agents can set it with the control channel: `ui.set {"animations": "off"}` (`"system"`, `"on"` or `"off"`), and `ui.inspect` reports whether animations show (`animations`).
+A change to the system setting is picked up while CADCraft runs, within a few seconds. To choose for CADCraft alone, use **View ▸ Accessibility ▸ Animation Effects**: **Use System Setting** (the default), **On** or **Off**. Options ▸ Display has the same choice.
 
 Drafting feedback is not an animation effect and stays as it is: rubber bands and previews, snap markers, the pause that acquires an object snap tracking point, the text cursor's blink, the spinner shown while a drawing opens, and pan and zoom, which follow the pointer and the wheel directly.
 

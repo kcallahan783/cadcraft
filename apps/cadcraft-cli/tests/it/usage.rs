@@ -147,15 +147,7 @@ fn subcommand_help_requests() {
                 Empty,
             ),
             case("commands --help", &["commands", "--help"], 0, Line("Print the command catalog as JSON"), Empty),
-            case(
-                "mcp --help",
-                &["mcp", "--help"],
-                0,
-                Line(
-                    "Run the MCP server on stdio: the open CADCraft window while ArtCraft Launcher › Settings › AI agents lets agents use it, otherwise a headless drawing session",
-                ),
-                Empty,
-            ),
+            case("mcp --help", &["mcp", "--help"], 0, Line("MCP is disabled in this build"), Empty),
             case(
                 "perf --help",
                 &["perf", "--help"],
@@ -283,8 +275,8 @@ fn value_flags_in_both_forms() {
                 Empty,
                 Line("error: unexpected argument '-1' found"),
             ),
-            case("--connect v", &["mcp", "--connect", "127.0.0.1:1"], 1, Empty, Starts("error: cannot connect to 127.0.0.1:1:")),
-            case("--connect=v", &["mcp", "--connect=127.0.0.1:1"], 1, Empty, Starts("error: cannot connect to 127.0.0.1:1:")),
+            case("--connect v", &["mcp", "--connect", "127.0.0.1:1"], 1, Empty, Line("error: MCP is disabled in this build")),
+            case("--connect=v", &["mcp", "--connect=127.0.0.1:1"], 1, Empty, Line("error: MCP is disabled in this build")),
         ],
     );
 }
@@ -798,8 +790,7 @@ fn bad_values() {
     );
 }
 
-/// `mcp` serves on the process's real stdin and stdout, so the headless server runs through the
-/// binary, with a closed stdin.
+/// A disabled MCP endpoint refuses even a closed input stream.
 #[test]
 fn mcp_headless_with_a_closed_stdin() {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_cadcraft-cli"))
@@ -807,8 +798,9 @@ fn mcp_headless_with_a_closed_stdin() {
         .stdin(std::process::Stdio::null())
         .output()
         .expect("run cadcraft-cli");
-    assert_eq!(out.status.code(), Some(0));
-    assert!(out.stdout.is_empty() && out.stderr.is_empty());
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("MCP is disabled"));
 }
 
 /// A drawing to open whose name isn't valid Unicode reaches the handler as a path; the engine opens

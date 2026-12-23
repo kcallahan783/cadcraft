@@ -95,14 +95,7 @@ pub fn dialog(app: &mut CadApp, ctx: &egui::Context, name: &str, open: &mut bool
 fn agents(app: &mut CadApp, ui: &mut egui::Ui) {
     use craft_ui::patterns::preferences::SettingsDraft;
     if !app.agents.mcp_flag() {
-        // CADCraft had no agent consent of its own before the launcher's switch, so without the
-        // flag there is nothing to set here.
-        hint(
-            ui,
-            crate::tl!(
-                "AI apps reach the open CADCraft window once ArtCraft Launcher › Settings › AI agents is available on this computer. Until then they work with CADCraft without a window."
-            ),
-        );
+        hint(ui, crate::tl!("AI agent connections are disabled in this build."));
         return;
     }
     app.agents.page_shown(ui.ctx().cumulative_frame_nr());
@@ -722,15 +715,7 @@ fn preferences(app: &CadApp, ui: &mut egui::Ui, changes: &mut Map<String, Value>
     if right_click {
         right_click_window(&app.options, ui.ctx(), &mut right_click, changes);
     }
-    // The web build is always the latest: there is nothing to check for there.
-    if !cfg!(target_arch = "wasm32") {
-        ui.add_space(6.0);
-        let mut check = app.options.check_updates_at_start;
-        if ui.checkbox(&mut check, crate::tl!("Check for updates when CADCraft starts")).changed() {
-            changes.insert("checkUpdatesAtStart".into(), json!(check));
-        }
-        hint(ui, crate::tl!("Turned off, CADCraft never offers an update on its own; Help ▸ Check for Updates… still looks."));
-    }
+    hint(ui, crate::tl!("Software updates are disabled in this build."));
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(RIGHT_CLICK), right_click));
 }
 

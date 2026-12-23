@@ -1,2 +1,6 @@
 [alias]
 xtask = "run --package xtask --"
+
+# Dependency staging requires an explicit opt-in on a connected machine.
+[net]
+offline = true

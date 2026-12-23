@@ -17,3 +17,6 @@
 /craft-i18n
 /craft-fonts
 __pycache__/
+
+# Local copy of the dependencies pinned in Cargo.lock
+/offline-vendor/

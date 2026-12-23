@@ -1,64 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::args::{McpArgs, McpTarget};
-use super::error::{CliError, Result};
-
-/// Serve MCP on stdin and stdout: plain `mcp` against the open window while the ArtCraft Launcher
-/// lets agents use CADCraft, otherwise (and with `--headless`) a headless session held to any roots
-/// given; `--connect` against an app's `--control` port.
-pub(crate) fn mcp(a: &McpArgs) -> Result {
-    let backend: Box<dyn cadcraft_mcp::Backend> = match a.target() {
-        McpTarget::Connect { addr, lazy, launch } => {
-            let remote = if lazy {
-                cadcraft_mcp::Remote::lazy(&addr, launch)
-            } else {
-                cadcraft_mcp::Remote::connect(&addr).map_err(|source| CliError::McpConnect { addr, source })?
-            };
-            // Once the bridge serves: a failed start says only why it failed.
-            eprintln!(
-                "cadcraft-cli: `mcp --connect` is deprecated and goes in a later release; plain `cadcraft-cli mcp` finds the open CADCraft window while ArtCraft Launcher › Settings › AI agents lets agents use it"
-            );
-            Box::new(remote)
-        }
-        McpTarget::Live { read_roots, write_roots, when_closed } => {
-            match config_dir(a.settings.config_dir.as_deref()).filter(|_| cadcraft_mcp::live::mcp_flag()) {
-                Some(dir) => {
-                    // Roots that can't be opened stop the server now, as they do headless.
-                    headless(&read_roots, &write_roots)?;
-                    let mut cfg = cadcraft_mcp::LiveConfig::new(dir);
-                    cfg.when_closed = when_closed;
-                    cfg.read_roots = read_roots.into_iter().map(PathBuf::from).collect();
-                    cfg.write_roots = write_roots.into_iter().map(PathBuf::from).collect();
-                    cfg.launch = std::env::current_exe().ok().and_then(|cli| cadcraft_mcp::live::launcher(&cli));
-                    Box::new(cadcraft_mcp::Live::new(cfg))
-                }
-                // Without the suite's flag (or a settings folder) agents work without a window, as before.
-                None => headless(&read_roots, &write_roots)?,
-            }
-        }
-        McpTarget::Headless { read_roots, write_roots } => headless(&read_roots, &write_roots)?,
-    };
-    let stdin = std::io::stdin();
-    let stdout = std::io::stdout();
-    cadcraft_mcp::Server::new(backend).serve(stdin.lock(), stdout.lock())?;
-    Ok(())
-}
-
-/// A headless session held to the roots given, if any.
-fn headless(read_roots: &[String], write_roots: &[String]) -> Result<Box<dyn cadcraft_mcp::Backend>> {
-    let roots = cadcraft_engine::file_access::AutomationRoots::with_roots(read_roots, write_roots).map_err(CliError::AutomationRoots)?;
-    Ok(Box::new(cadcraft_mcp::Headless::default().with_automation_roots(roots)))
-}
-
-/// The app's settings folder, where it publishes the agent connection: `--config-dir` or
-/// `CADCRAFT_CONFIG_DIR` (`given`; blank: none), else a portable copy's `CADCraftData` beside the
-/// CLI, else the platform's, as the app resolves it.
-fn config_dir(given: Option<&Path>) -> Option<PathBuf> {
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
-    config_dir_from(given, exe_dir.as_deref(), |k| std::env::var_os(k))
-}
-
-/// [`config_dir`] with the CLI in `exe_dir` and `var` looking the platform's variables up.
+// Historical profile resolution fixtures for compatibility tests.
 fn config_dir_from(given: Option<&Path>, exe_dir: Option<&Path>, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
     match given {
         Some(dir) if dir.to_str().is_some_and(|d| d.trim().is_empty()) => None,

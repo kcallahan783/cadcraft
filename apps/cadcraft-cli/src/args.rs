@@ -299,8 +299,7 @@ pub(crate) struct CommandsArgs {
     pub(crate) compact: bool,
 }
 
-/// Run the MCP server on stdio: the open CADCraft window while ArtCraft Launcher › Settings › AI
-/// agents lets agents use it, otherwise a headless drawing session
+/// MCP is disabled in this build
 #[derive(Args)]
 pub(crate) struct McpArgs {
     /// Deprecated: plain `mcp` finds the open window by itself while the ArtCraft Launcher lets
@@ -630,7 +629,8 @@ fn out_is_input(cli: &Cli) -> Option<UsageError> {
     }
 }
 
-/// The backend `cadcraft-cli mcp` serves from.
+/// Retain compatibility checks for parsing legacy command lines.
+#[cfg(test)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum McpTarget {
     /// An in-process drawing session (`--headless`), optionally confined to the folders given.
@@ -644,6 +644,7 @@ pub(crate) enum McpTarget {
     Connect { addr: String, lazy: bool, launch: bool },
 }
 
+#[cfg(test)]
 impl McpArgs {
     /// What these arguments ask the server to talk to.
     pub(crate) fn target(&self) -> McpTarget {

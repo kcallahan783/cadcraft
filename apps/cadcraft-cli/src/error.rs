@@ -25,11 +25,8 @@ pub(crate) enum CliError {
     /// The engine and io crates take file names as text.
     #[error("{}: the file name is not valid Unicode", .0.display())]
     NotUnicode(std::path::PathBuf),
-    #[error("cannot connect to {addr}: {source}")]
-    McpConnect { addr: String, source: std::io::Error },
-    /// An `--automation-*-root` that cannot be opened (missing, a file, a link that escapes).
-    #[error("{0}")]
-    AutomationRoots(String),
+    #[error("MCP is disabled in this build")]
+    McpDisabled,
     /// A usage error found after clap parsing, such as a malformed `--commands` file: exit 2.
     #[error("{0}")]
     Usage(String),

@@ -11,6 +11,9 @@ use std::process::{Command, Output, Stdio};
 
 use serde_json::{Value, json};
 
+#[path = "support/headless.rs"]
+mod headless;
+
 const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#;
 
 /// A folder of a test's own, removed when the test ends, also when it fails.
@@ -82,9 +85,7 @@ fn run_env(args: &[&str], calls: &[(&str, Value)], env: &[(&str, &str)]) -> (Out
         input.push_str(&req.to_string());
         input.push('\n');
     }
-    let mut child = Command::new(env!("CARGO_BIN_EXE_cadcraft-cli"))
-        .arg("mcp")
-        .args(args)
+    let mut child = headless::child(args)
         .envs(env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -366,11 +367,15 @@ fn missing_roots_and_roots_with_connect_fail_at_startup() {
     };
     let out = start(&["--automation-read-root", &s(&base.join("nope"))]);
     assert!(!out.status.success() && out.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("cannot open the automation read root"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("MCP is disabled"));
+    let error = cadcraft_engine::file_access::AutomationRoots::with_roots(&[base.join("nope")], &[] as &[PathBuf]).err().unwrap();
+    assert!(error.contains("cannot open the automation read root"));
 
     let out = start(&["--automation-write-root", &s(&base.join("in/a.dxf"))]);
     assert!(!out.status.success() && out.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("cannot open the automation write root"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("MCP is disabled"));
+    let error = cadcraft_engine::file_access::AutomationRoots::with_roots(&[] as &[PathBuf], &[base.join("in/a.dxf")]).err().unwrap();
+    assert!(error.contains("cannot open the automation write root"));
 
     let out = start(&["--connect", "127.0.0.1:1", "--automation-read-root", &s(&base.join("in"))]);
     assert!(!out.status.success() && out.stdout.is_empty());
